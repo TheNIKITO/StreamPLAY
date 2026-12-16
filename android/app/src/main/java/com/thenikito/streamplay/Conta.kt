@@ -49,6 +49,10 @@ object Conta {
         val pixUrl: String? = null,
         /** Cadastro pelo site com teste grátis (null = cliente normal). */
         var teste: Teste? = null,
+        /** Área do cliente: a próxima fatura que o painel vai criar, o valor e o ciclo do plano (meses por fatura). */
+        val proxVenc: Int? = null,
+        val valor: Double? = null,
+        val ciclo: Int = 1,
     )
 
     /**
@@ -57,28 +61,66 @@ object Conta {
      */
     data class Teste(val horas: Double, val fim: Long?, val cortado: Boolean, val bloq: Boolean, val url: String?)
 
-    /** Pix automático: o QR Code (PNG em base64) e o "copia e cola" do que o cliente deve. */
-    class Pix(val pendente: Boolean, val valor: Double, val faturas: Int, val copia: String?, val qr: String?)
+    /**
+     * Pix automático: o QR Code (PNG em base64) e o "copia e cola" do que o cliente deve. Pagando adiantado pela área
+     * do cliente: [meses] pagos, [ate] = até quando fica em dia, [expira] = até quando o Pix vale (ms).
+     */
+    class Pix(
+        val pendente: Boolean, val valor: Double, val faturas: Int, val copia: String?, val qr: String?,
+        val meses: Int = 0, val ate: Int? = null, val expira: Long = 0,
+    )
 
     /** O servidor do Pix respondeu com um erro (a mensagem dele é para o cliente). */
     class ErroPix(msg: String) : IOException(msg)
 
-    /** Pede ao servidor do Pix (Mercado Pago) o Pix do que está em aberto. Erro: IOException com a mensagem do servidor. */
-    suspend fun pix(url: String, acesso: String): Pix = withContext(Dispatchers.IO) {
-        val c = URL(url.trimEnd('/') + "/pix").openConnection() as HttpURLConnection
+    /**
+     * Pede ao servidor do Pix (Mercado Pago) o Pix do que está em aberto (ou, com [meses] = 1, 3 ou 6, o de pagar esses
+     * meses adiantado, pela área do cliente). Erro: IOException com a mensagem do servidor.
+     */
+    suspend fun pix(url: String, acesso: String, meses: Int = 0): Pix = withContext(Dispatchers.IO) {
+        val corpo = JSONObject().put("acesso", acesso)
+        if (meses > 0) corpo.put("meses", meses)
+        val j = postarPix(url, "/pix", corpo, 25000, "Não foi possível gerar o Pix agora.")
+        fun s(n: String) = if (j.isNull(n)) null else j.optString(n).ifEmpty { null }
+        Pix(
+            j.optBoolean("pendente"), j.optDouble("valor", 0.0), j.optInt("faturas", 1), s("copia"), s("qr"),
+            j.optInt("meses", 0), Dia.parse(s("ate")), j.optLong("expira", 0),
+        )
+    }
+
+    /** Uma opção de "pagar adiantado": quantos meses, quanto fica e até quando o cliente fica em dia. */
+    class Opcao(val meses: Int, val valor: Double, val faturas: Int, val ate: Int?)
+    class Renovacao(val teste: Boolean, val ciclo: Int, val valor: Double, val proxVenc: Int?, val opcoes: List<Opcao>)
+
+    /** Área do cliente: quanto fica pagar 1, 3 ou 6 meses e até quando fica em dia (o servidor do Pix calcula). */
+    suspend fun renovar(url: String, acesso: String): Renovacao = withContext(Dispatchers.IO) {
+        val j = postarPix(url, "/renovar", JSONObject().put("acesso", acesso), 20000, "Não foi possível consultar os planos agora.")
+        val ops = ArrayList<Opcao>()
+        j.optJSONArray("opcoes")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let { o ->
+                ops.add(Opcao(o.optInt("meses"), o.optDouble("valor", 0.0), o.optInt("faturas", 1), Dia.parse(if (o.isNull("ate")) null else o.optString("ate"))))
+            }
+        }
+        Renovacao(
+            j.optBoolean("teste"), j.optInt("ciclo", 1).coerceAtLeast(1), j.optDouble("valor", 0.0),
+            Dia.parse(if (j.isNull("proxVenc")) null else j.optString("proxVenc")), ops.filter { it.meses > 0 },
+        )
+    }
+
+    private fun postarPix(url: String, caminho: String, corpo: JSONObject, espera: Int, falha: String): JSONObject {
+        val c = URL(url.trimEnd('/') + caminho).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15000
-            c.readTimeout = 25000
+            c.readTimeout = espera
             c.requestMethod = "POST"
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(JSONObject().put("acesso", acesso).toString().toByteArray()) }
+            c.outputStream.use { it.write(corpo.toString().toByteArray()) }
             val codigo = c.responseCode
             val txt = (if (codigo in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             val j = try { JSONObject(txt) } catch (_: Exception) { JSONObject() }
-            fun s(n: String) = if (j.isNull(n)) null else j.optString(n).ifEmpty { null }
-            if (codigo !in 200..299) throw ErroPix(s("erro") ?: "Não foi possível gerar o Pix agora.")
-            Pix(j.optBoolean("pendente"), j.optDouble("valor", 0.0), j.optInt("faturas", 1), s("copia"), s("qr"))
+            if (codigo !in 200..299) throw ErroPix(if (j.isNull("erro")) falha else j.optString("erro").ifEmpty { falha })
+            return j
         } finally {
             c.disconnect()
         }
@@ -275,6 +317,95 @@ object Conta {
         }
     }
 
+    // ---------- área do cliente: os aparelhos da conta, tirar um aparelho e o avatar ----------
+
+    /** Um aparelho na área do cliente: [eu] = este aparelho; [online] = com o app aberto agora. */
+    class ApConta(val id: String, val nome: String, val tipo: String, val visto: Long, val online: Boolean, val eu: Boolean)
+
+    /** Os aparelhos que contam no limite (vistos nos últimos 30 dias), este primeiro. Erro: IOException. */
+    suspend fun listarAparelhos(id: String): List<ApConta> = withContext(Dispatchers.IO) {
+        val c = URL("$base$id/aparelhos?pageSize=300&key=$CHAVE_API").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 15000
+            c.readTimeout = 15000
+            if (c.responseCode !in 200..299) throw IOException("Não consegui ver os aparelhos agora.")
+            val agora = if (c.date > 0) c.date else System.currentTimeMillis()
+            val eu = Store.meuAparelho()
+            val docs = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("documents")
+            val l = ArrayList<ApConta>()
+            if (docs != null) for (i in 0 until docs.length()) {
+                val d = docs.getJSONObject(i)
+                val f = d.optJSONObject("fields") ?: continue
+                val visto = f.optJSONObject("visto")?.optString("timestampValue")?.let { instante(it) } ?: 0L
+                if (agora - visto >= INATIVO) continue
+                val aid = d.getString("name").substringAfterLast('/')
+                l.add(ApConta(aid, texto(f, "nome") ?: "Aparelho", texto(f, "tipo") ?: "pc", visto, bool(f, "online") && agora - visto < 11 * 60_000L, aid == eu))
+            }
+            l.sortedWith(compareByDescending<ApConta> { it.eu }.thenByDescending { it.visto })
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Tira um aparelho da conta (as regras do Firestore não deixam em conta de teste grátis). Erro: IOException com a mensagem. */
+    suspend fun removerAparelho(id: String, aid: String) = withContext(Dispatchers.IO) {
+        val c = URL("$base$id/aparelhos/$aid?key=$CHAVE_API").openConnection() as HttpURLConnection
+        val codigo = try {
+            c.connectTimeout = 15000
+            c.readTimeout = 15000
+            c.requestMethod = "DELETE"
+            c.responseCode
+        } catch (_: IOException) {
+            -1
+        } finally {
+            c.disconnect()
+        }
+        if (codigo !in 200..299) throw IOException(if (codigo == 403) "Esta conta não pode remover aparelhos." else "Não consegui remover agora. Tente de novo.")
+        if (aparelhosOk == id) aparelhosOk = null   // confere de novo na próxima vez
+    }
+
+    // avatar: acessos/{id}/sync/perfil = { av, at } (o mesmo do site: "iniciais" = nenhum)
+    suspend fun lerAvatar(id: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val c = URL("$base$id/sync/perfil?key=$CHAVE_API").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 15000
+                c.readTimeout = 15000
+                if (c.responseCode !in 200..299) return@withContext null
+                JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("fields")?.let { texto(it, "av") }
+            } finally {
+                c.disconnect()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun gravarAvatar(id: String, av: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val raiz = base.trimEnd('/').substringBeforeLast('/')   // .../documents
+            val escrita = JSONObject()
+                .put("update", JSONObject().put("name", "projects/$PROJETO/databases/(default)/documents/acessos/$id/sync/perfil")
+                    .put("fields", JSONObject().put("av", JSONObject().put("stringValue", av))))
+                .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "at").put("setToServerValue", "REQUEST_TIME")))
+            val corpo = JSONObject().put("writes", JSONArray().put(escrita)).toString().toByteArray(Charsets.UTF_8)
+            val c = URL("$raiz:commit?key=$CHAVE_API").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 15000
+                c.readTimeout = 15000
+                c.requestMethod = "POST"
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                c.outputStream.use { it.write(corpo) }
+                c.responseCode in 200..299
+            } finally {
+                c.disconnect()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     // ---------- online (igual ao Conta.cs do PC) ----------
     // Com o app na frente, o aparelho avisa a cada 5 min que está online (o painel mostra na aba "Online");
     // ao sair do app, avisa que saiu. Quem para de avisar (caiu, sem internet) vira offline sozinho no painel.
@@ -389,6 +520,9 @@ object Conta {
             lista = texto(f, "lista"),
             pixUrl = texto(f, "pixUrl"),
             teste = teste,
+            proxVenc = Dia.parse(texto(f, "proxVenc")),
+            valor = numero(f, "valor"),
+            ciclo = numero(f, "ciclo")?.toInt()?.takeIf { it > 0 } ?: 1,
         )
     }
 

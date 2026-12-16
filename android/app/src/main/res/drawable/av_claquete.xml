@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Claquete" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M24,47 H76 A4,4 0 0 1 80,51 V78 A4,4 0 0 1 76,82 H24 A4,4 0 0 1 20,78 V51 A4,4 0 0 1 24,47 Z"
+        android:fillColor="#FFF3F4F6" />
+    <path
+        android:pathData="M20,47 H80 V57 H20 Z"
+        android:fillColor="#FF111827" />
+    <path
+        android:pathData="M29 47 L36 47 L32 57 L25 57Z M45 47 L52 47 L48 57 L41 57Z M61 47 L68 47 L64 57 L57 57Z"
+        android:fillColor="#FFF3F4F6" />
+    <group android:rotation="-16" android:pivotX="21" android:pivotY="44">
+        <path
+            android:pathData="M22,34 H78 A2,2 0 0 1 80,36 V42 A2,2 0 0 1 78,44 H22 A2,2 0 0 1 20,42 V36 A2,2 0 0 1 22,34 Z"
+            android:fillColor="#FFF3F4F6" />
+        <path
+            android:pathData="M28 34 L35 34 L31 44 L24 44Z M44 34 L51 34 L47 44 L40 44Z M60 34 L67 34 L63 44 L56 44Z M76 34 L80 34 L80 38 L79 44 L72 44Z"
+            android:fillColor="#FF111827" />
+    </group>
+    <path
+        android:pathData="M30.2,64 H55.8 A2.2,2.2 0 0 1 58,66.2 V66.3 A2.2,2.2 0 0 1 55.8,68.5 H30.2 A2.2,2.2 0 0 1 28,66.3 V66.2 A2.2,2.2 0 0 1 30.2,64 Z"
+        android:fillColor="#FF9CA3AF" />
+    <path
+        android:pathData="M30.2,72 H44.8 A2.2,2.2 0 0 1 47,74.2 V74.3 A2.2,2.2 0 0 1 44.8,76.5 H30.2 A2.2,2.2 0 0 1 28,74.3 V74.2 A2.2,2.2 0 0 1 30.2,72 Z"
+        android:fillColor="#FF9CA3AF" />
+</vector>

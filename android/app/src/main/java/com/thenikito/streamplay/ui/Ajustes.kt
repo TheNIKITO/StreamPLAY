@@ -25,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +67,6 @@ fun TelaAjustes() {
     val fechar = remember { FocusRequester() }
     val controle = usandoControle()
     var confirmar by remember { mutableStateOf<String?>(null) }
-    var autoNext by remember { mutableStateOf(Store.autoNext) }
     var cache by remember { mutableIntStateOf(Store.caching) }
     BackHandler { Estado.fecharAjustes() }
     LaunchedEffect(Unit) { if (controle) { delay(120); try { fechar.requestFocus() } catch (_: Exception) { } } }
@@ -130,26 +127,7 @@ fun TelaAjustes() {
             }
 
             Secao("Reprodução")
-            var f by remember { mutableStateOf(false) }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .foco(RoundedCornerShape(6.dp), escala = 1f, aoFocar = { f = it }) {
-                        autoNext = !autoNext
-                        Store.autoNext = autoNext
-                        Store.save()
-                    }
-                    .background(if (f) Color(0xFF2E2E2E) else Color.Transparent)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Tocar o próximo episódio automaticamente", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Switch(
-                    autoNext, null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Cor.Vermelho, checkedThumbColor = Color.White),
-                )
-            }
-            Text("Tempo de carregamento (aumente se o vídeo ficar travando)", color = Cor.Sub, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+            Text("Tempo de carregamento (aumente se o vídeo ficar travando)", color = Cor.Sub, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (ms in listOf(1000, 1500, 3000, 5000, 8000)) {
                     val rotulo = (if (ms % 1000 == 0) "${ms / 1000}" else "${ms / 1000},${(ms % 1000) / 100}") + " s"

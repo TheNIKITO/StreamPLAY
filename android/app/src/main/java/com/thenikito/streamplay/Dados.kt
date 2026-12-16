@@ -2,6 +2,7 @@ package com.thenikito.streamplay
 
 import android.content.Context
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,6 +22,7 @@ object Store {
     private val gravador = Executors.newSingleThreadExecutor()
 
     var source: String? = null
+    /** O próximo episódio toca sozinho sempre (a opção de desligar saiu do app, igual ao site). */
     var autoNext = true
     var caching = 1500
     var tab = "home"
@@ -39,6 +41,12 @@ object Store {
     var contaOk = 0L
     /** Código aleatório deste aparelho no limite de aparelhos do PLAYGER (criado na primeira vez). */
     var aparelho: String? = null
+    /** Avatar escolhido na área do cliente (um dos desenhos de Avatares; null = as iniciais). Igual em todos os aparelhos da conta.
+     *  É estado do Compose: o avatar do topo e do menu mudam na hora, aqui e quando chega de outro aparelho. */
+    private val avatarEstado = mutableStateOf<String?>(null)
+    var avatar: String?
+        get() = avatarEstado.value
+        set(v) { avatarEstado.value = v }
 
     /** De qual lista é a cópia salva no aparelho (para abrir sem internet). */
     var listaSalva: String? = null
@@ -57,13 +65,14 @@ object Store {
 
     private fun ler(j: JSONObject) {
         source = j.optString("source").ifEmpty { null }
-        autoNext = j.optBoolean("autoNext", true)
+        autoNext = true
         caching = j.optInt("caching", 1500)
         tab = j.optString("tab", "home")
         login = j.optString("login").ifEmpty { null }
         acessoId = j.optString("acessoId").ifEmpty { null }
         contaOk = j.optLong("contaOk", 0)
         aparelho = j.optString("aparelho").ifEmpty { null }
+        avatar = j.optString("avatar").ifEmpty { null }
         listaSalva = j.optString("listaSalva").ifEmpty { null }
         lista(j.optJSONArray("favorites"), favorites)
         lista(j.optJSONArray("recent"), recent)
@@ -105,6 +114,7 @@ object Store {
         put("acessoId", acessoId ?: "")
         put("contaOk", contaOk)
         put("aparelho", aparelho ?: "")
+        put("avatar", avatar ?: "")
         put("listaSalva", listaSalva ?: "")
         put("favorites", JSONArray(favorites))
         put("recent", JSONArray(recent))

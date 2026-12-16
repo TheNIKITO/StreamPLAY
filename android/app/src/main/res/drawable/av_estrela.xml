@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Estrela" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M50 12 L60.5 37.5 L88 39.5 L67 57.5 L73.5 84.5 L50 70 L26.5 84.5 L33 57.5 L12 39.5 L39.5 37.5Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M39.7,50 A3.3,3.3 0 1 0 46.3,50 A3.3,3.3 0 1 0 39.7,50 Z"
+        android:fillColor="#FF92400E" />
+    <path
+        android:pathData="M53.7,50 A3.3,3.3 0 1 0 60.3,50 A3.3,3.3 0 1 0 53.7,50 Z"
+        android:fillColor="#FF92400E" />
+    <path
+        android:pathData="M44 58 Q50 63.5 56 58"
+        android:strokeColor="#FF92400E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

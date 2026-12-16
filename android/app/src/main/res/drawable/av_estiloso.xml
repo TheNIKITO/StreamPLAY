@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Estiloso" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M18 37 H82 V43 H18Z"
+        android:fillColor="#FF1B1B1F" />
+    <path
+        android:pathData="M29,37 H40 A7,7 0 0 1 47,44 V47 A7,7 0 0 1 40,54 H29 A7,7 0 0 1 22,47 V44 A7,7 0 0 1 29,37 Z"
+        android:fillColor="#FF1B1B1F" />
+    <path
+        android:pathData="M60,37 H71 A7,7 0 0 1 78,44 V47 A7,7 0 0 1 71,54 H60 A7,7 0 0 1 53,47 V44 A7,7 0 0 1 60,37 Z"
+        android:fillColor="#FF1B1B1F" />
+    <path
+        android:pathData="M27 41 L33 41"
+        android:fillColor="#FF000000"
+        android:fillAlpha="0.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeAlpha="0.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M34 67 Q50 77 66 67"
+        android:strokeColor="#FF1B1B1F"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

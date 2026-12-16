@@ -123,6 +123,17 @@ fun TelaCanais(lib: Library) {
     val primeiroCanal = remember { FocusRequester() }
     val controle = usandoControle()
     AlvoDoTopo(if (buscando) primeiroCanal else primeiro)
+    // a área do cliente mandou abrir um grupo ("" = Todos): no controle o foco já vai para o 1º canal dele
+    LaunchedEffect(Estado.grupoCanais) {
+        val g = Estado.grupoCanais ?: return@LaunchedEffect
+        sel = if (g.isEmpty()) "all" else "c:$g"
+        Estado.grupoCanais = null
+        if (controle) {
+            Estado.focoInicialPendente = false
+            delay(200)
+            try { primeiroCanal.requestFocus() } catch (_: Exception) { try { primeiro.requestFocus() } catch (_: Exception) { } }
+        }
+    }
     LaunchedEffect(Unit) {
         if (controle && Estado.focoInicialPendente) {
             Estado.focoInicialPendente = false

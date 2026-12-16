@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Alien" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M50 15 C73 15 83 31 81 48 C79 66 62 85 50 85 C38 85 21 66 19 48 C17 31 27 15 50 15Z"
+        android:fillColor="#FFD9F99D" />
+    <group android:rotation="30" android:pivotX="36.5" android:pivotY="50">
+        <path
+            android:pathData="M25.5,50 A11,6.5 0 1 0 47.5,50 A11,6.5 0 1 0 25.5,50 Z"
+            android:fillColor="#FF1A2E05" />
+    </group>
+    <group android:rotation="-30" android:pivotX="63.5" android:pivotY="50">
+        <path
+            android:pathData="M52.5,50 A11,6.5 0 1 0 74.5,50 A11,6.5 0 1 0 52.5,50 Z"
+            android:fillColor="#FF1A2E05" />
+    </group>
+    <path
+        android:pathData="M31,47 A2,2 0 1 0 35,47 A2,2 0 1 0 31,47 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M58,47 A2,2 0 1 0 62,47 A2,2 0 1 0 58,47 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M44 71 Q50 75 56 71"
+        android:strokeColor="#FF1A2E05"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

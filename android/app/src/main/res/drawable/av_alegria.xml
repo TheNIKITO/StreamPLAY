@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Alegria" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M28.5,41 A6.5,6.5 0 1 0 41.5,41 A6.5,6.5 0 1 0 28.5,41 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M58.5,41 A6.5,6.5 0 1 0 71.5,41 A6.5,6.5 0 1 0 58.5,41 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M29 58 H71 Q69 81 50 81 Q31 81 29 58Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M38 70 Q50 64 62 70 Q58 79 50 79 Q42 79 38 70Z"
+        android:fillColor="#FFFF6B81" />
+</vector>

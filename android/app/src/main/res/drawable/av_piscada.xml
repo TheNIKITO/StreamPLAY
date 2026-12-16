@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Piscadinha" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M27 44 Q35 36 43 44"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M64,34 H64 A5,5 0 0 1 69,39 V45 A5,5 0 0 1 64,50 H64 A5,5 0 0 1 59,45 V39 A5,5 0 0 1 64,34 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M32 63 Q52 78 70 60"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

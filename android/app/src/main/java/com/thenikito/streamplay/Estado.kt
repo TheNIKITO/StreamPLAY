@@ -45,6 +45,14 @@ object Estado {
     var detalhes by mutableStateOf<Item?>(null)
     var temporada by mutableIntStateOf(0)
     var ajustes by mutableStateOf(false)
+    /** Área do cliente aberta (fatura, pagar adiantado, plano, canais, aparelhos). */
+    var cliente by mutableStateOf(false)
+    /** Janela de escolher o avatar aberta. */
+    var escolhendoAvatar by mutableStateOf(false)
+    /** A área do cliente pediu um grupo da aba Canais (a aba abre nele e limpa isto). */
+    var grupoCanais by mutableStateOf<String?>(null)
+    /** Top 10 da semana (null = ainda não chegou). */
+    var top10 by mutableStateOf<Top10.Dados?>(null)
     var player by mutableStateOf<PlayRequest?>(null)
     /** O VLC do player aberto: fica aqui (e não na tela) para continuar mandando o vídeo para a TV minimizado. */
     var controle: PlayerControle? = null; private set
@@ -100,6 +108,7 @@ object Estado {
     private var ultimaLista = 0L
     private var ultimaAtualizacao = 0L
     private var ultimoGuia = 0L
+    private var ultimoTop10 = 0L
     private var estaNaFrente = false
     private var onlineId: String? = null   // conta que está aparecendo como online no painel
     private var ultimoSinal = 0L
@@ -112,6 +121,7 @@ object Estado {
     private const val ATUALIZA_CADA = 30 * MIN
     // a grade anda e o arquivo do guia é renovado a cada 6 h: relê de tempos em tempos (como o PC)
     private const val GUIA_CADA = 30 * MIN
+    private const val TOP10_CADA = 30 * MIN
 
     // sem internet, quem já entrou continua usando por até 3 dias desde a última confirmação
     private const val TOLERANCIA = 3 * 24 * 60 * MIN
@@ -184,6 +194,20 @@ object Estado {
             if (Sincronia.baixar(id)) Store.versao.intValue++   // as telas releem progresso e favoritos
             if (Sincronia.sujo) enviarSincronia(id)
         }
+        // o avatar escolhido em outro aparelho da conta ("iniciais" = nenhum)
+        scope.launch {
+            val av = Conta.lerAvatar(id) ?: return@launch
+            val novo = av.takeIf { com.thenikito.streamplay.ui.Avatares.existe(it) }
+            if (novo != Store.avatar && Store.acessoId == id) { Store.avatar = novo; Store.save() }
+        }
+    }
+
+    /** Troca o avatar aqui e nos outros aparelhos da conta. */
+    fun mudarAvatar(id: String?) {
+        Store.avatar = id
+        Store.save()
+        val conta = Store.acessoId ?: return
+        scope.launch { Conta.gravarAvatar(conta, id ?: "iniciais") }
     }
 
     /** Manda progresso e Minha lista para a nuvem (se mudou algo). Ao pausar, ao sair do player, ao favoritar. */
@@ -206,7 +230,20 @@ object Estado {
         if (agora - ultimaConta >= CONTA_CADA || (fimTeste != null && agora >= fimTeste + 5000 && agora - ultimaConta > 30_000)) conferirConta()
         if (agora - ultimaLista >= LISTA_CADA) conferirLista()
         if (agora - ultimoGuia >= GUIA_CADA) carregarGuia()
+        if (agora - ultimoTop10 >= TOP10_CADA) carregarTop10()
         if (agora - ultimaAtualizacao >= ATUALIZA_CADA) procurarAtualizacao(manual = false)
+    }
+
+    // ---------- Top 10 da semana (o servidor recalcula a cada 3 h) ----------
+
+    private fun carregarTop10() {
+        ultimoTop10 = agora
+        scope.launch {
+            val d = Top10.baixar()
+            if (d == null) { ultimoTop10 = agora - TOP10_CADA + 5 * MIN; return@launch }   // não deu: tenta de novo em 5 min
+            val antes = top10
+            if (antes == null || antes.filmes != d.filmes || antes.series != d.series || antes.geral != d.geral) top10 = d
+        }
     }
 
     // ---------- Lista ----------
@@ -252,7 +289,7 @@ object Estado {
             val l = try { Novidades.novas() } catch (_: Exception) { return@launch }   // sem internet: na próxima abertura
             if (l.isEmpty()) return@launch
             delay(1600)   // deixa a abertura sumir e a lista aparecer primeiro
-            if (tela != Tela.Principal || playerNaTela || detalhes != null || ajustes) { novidadesConferidas = false; return@launch }
+            if (tela != Tela.Principal || playerNaTela || detalhes != null || ajustes || cliente) { novidadesConferidas = false; return@launch }
             Novidades.marcarVistas(l)
             for (n in l.reversed()) avisar("Novidade: ${n.titulo}")
             novidades = l
@@ -262,6 +299,7 @@ object Estado {
     private fun definirLista(nova: Library) {
         lib = nova
         carregarGuia()
+        if (top10 == null && agora - ultimoTop10 > MIN) carregarTop10()
         pendente = null
         focoInicialPendente = true
         if (naTelaDeConta) return   // lista recarregou por trás da tela de login: só aparece depois de entrar
@@ -308,6 +346,7 @@ object Estado {
         if (naTelaDeConta) return
         detalhes = null
         ajustes = false
+        cliente = false
         tela = Tela.Fonte(erro)
     }
 
@@ -326,6 +365,12 @@ object Estado {
     fun recarregar() {
         ajustes = false
         scope.launch { carregarLista(quiet = true) }
+    }
+
+    /** "Atualizar a lista agora" (menu do perfil e área do cliente): baixa de novo e avisa como foi. */
+    fun atualizarListaAgora() {
+        toast("Atualizando a lista...")
+        scope.launch { carregarLista(quiet = true) }   // no fim, ela mesma avisa "Lista atualizada" (ou o erro)
     }
 
     // ---------- Conta (PLAYGER) ----------
@@ -399,6 +444,8 @@ object Estado {
         sairDaIa()
         detalhes = null
         ajustes = false
+        cliente = false
+        escolhendoAvatar = false
         soltarPlayer()
         tela = t
     }
@@ -421,6 +468,12 @@ object Estado {
         scope.launch { procurarAtualizacao(manual = false) }
     }
 
+    /** A área do cliente leu a conta de novo (ao abrir, ou quando o pagamento caiu). */
+    fun contaRelida(r: Conta.Resultado) {
+        if (r.estado != Conta.Estado.Liberado || r.acesso == null || naTelaDeConta) return
+        if (aceitarConta(r)) scope.launch { carregarLista(quiet = true) }
+    }
+
     /** Login certo mas acesso bloqueado: fica na tela de bloqueio (com "verificar de novo"). */
     fun contaBloqueada(r: Conta.Resultado) {
         tela = Tela.Bloqueio(r)
@@ -429,6 +482,7 @@ object Estado {
     fun sairDaConta(aviso: String?) {
         Store.acessoId = null
         Store.contaOk = 0
+        Store.avatar = null
         Store.save()
         mostrarLogin(Tela.Login(aviso))
     }
@@ -467,7 +521,7 @@ object Estado {
         pedidoIa = pedido
     }
 
-    private val semSobreposicao get() = detalhes == null && !ajustes && !playerNaTela
+    private val semSobreposicao get() = detalhes == null && !ajustes && !cliente && !playerNaTela
 
     fun abrirDetalhes(i: Item) {
         if (semSobreposicao) focoAntes = ultimoFoco
@@ -488,6 +542,24 @@ object Estado {
 
     fun fecharAjustes() {
         ajustes = false
+    }
+
+    fun abrirCliente() {
+        if (semSobreposicao) focoAntes = ultimoFoco
+        cliente = true
+    }
+
+    fun fecharCliente() {
+        cliente = false
+    }
+
+    /** Da área do cliente para a aba Canais, já no grupo escolhido (null = Todos). */
+    fun irCanais(grupo: String?) {
+        cliente = false
+        focoAntes = null
+        grupoCanais = grupo ?: ""
+        focoInicialPendente = true
+        navegar("channels")
     }
 
     /** Depois que uma sobreposição fecha, o foco do controle remoto volta para onde estava. */

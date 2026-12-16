@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Surpresa" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M27,42 A8,8 0 1 0 43,42 A8,8 0 1 0 27,42 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M57,42 A8,8 0 1 0 73,42 A8,8 0 1 0 57,42 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M32.5,43 A3.5,3.5 0 1 0 39.5,43 A3.5,3.5 0 1 0 32.5,43 Z"
+        android:fillColor="#FF3B1D8F" />
+    <path
+        android:pathData="M62.5,43 A3.5,3.5 0 1 0 69.5,43 A3.5,3.5 0 1 0 62.5,43 Z"
+        android:fillColor="#FF3B1D8F" />
+    <path
+        android:pathData="M42,68 A8,10 0 1 0 58,68 A8,10 0 1 0 42,68 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M26 28 L40 31 M74 28 L60 31"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

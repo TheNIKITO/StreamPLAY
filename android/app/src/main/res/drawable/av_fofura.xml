@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Fofura" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M26 47 Q35 36 44 47"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M56 47 Q65 36 74 47"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M21,60 A6,6 0 1 0 33,60 A6,6 0 1 0 21,60 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.35" />
+    <path
+        android:pathData="M67,60 A6,6 0 1 0 79,60 A6,6 0 1 0 67,60 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.35" />
+    <path
+        android:pathData="M38 63 Q50 74 62 63"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

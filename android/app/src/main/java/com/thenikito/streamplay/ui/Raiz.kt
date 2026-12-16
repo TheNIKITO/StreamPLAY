@@ -115,6 +115,8 @@ fun Raiz() {
         if (player == null || Estado.minimizado) {
             Estado.detalhes?.let { key(it) { TelaDetalhes(it) } }
             if (Estado.ajustes) TelaAjustes()
+            if (Estado.cliente) TelaCliente()
+            if (Estado.escolhendoAvatar && Estado.tela == Tela.Principal) DialogoAvatar { Estado.escolhendoAvatar = false }
             if (Estado.minimizado) Estado.controle?.let { BarraTransmitindo(it) }
         } else {
             key(player) { TelaPlayer(player) }
@@ -127,7 +129,7 @@ fun Raiz() {
     }
 
     // a janela de cima fechou: o foco do controle volta para o cartão de onde ela foi aberta
-    val livre = Estado.detalhes == null && !Estado.ajustes && !Estado.playerNaTela
+    val livre = Estado.detalhes == null && !Estado.ajustes && !Estado.cliente && !Estado.playerNaTela
     val controle = usandoControle()
     LaunchedEffect(livre) {
         if (livre && controle) {
@@ -203,7 +205,7 @@ fun BarraTopo() {
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                IconeBotao(Icones.Usuario, "Minha conta", { janela = "conta" })
+                BotaoAvatar({ janela = "conta" })
             }
             if (!m.largo) Abas(Modifier.descerParaConteudo())
         }
@@ -304,27 +306,49 @@ private fun DialogoNovidades(lista: List<Novidades.Novidade>, fechar: () -> Unit
     LaunchedEffect(Unit) { delay(150); try { if (controle) fr.requestFocus() } catch (_: Exception) { } }
 }
 
-/** Janela do perfil: nome, login, vencimento, Configurações e Sair da conta. */
+/**
+ * Menu do perfil (igual ao do site): o avatar, o login e a próxima fatura (abre a área do cliente), Área do cliente,
+ * Trocar avatar, Atualizar a lista agora, Configurações e Sair da conta.
+ */
 @Composable
 private fun DialogoConta(fechar: () -> Unit) {
     val fr = remember { FocusRequester() }
     val controle = usandoControle()
     var sair by remember { mutableStateOf(false) }
-    val a = Estado.contaAtual?.acesso
+    val venc = resumoVenc(Estado.contaAtual).ifEmpty { Estado.lib?.summary ?: "" }
+    // o avatar do topo (que abriu este menu): é para ele que o foco volta quando a área do cliente ou as configurações fecham
+    val avatarDoTopo = remember { Estado.ultimoFoco }
+    fun abrir(acao: () -> Unit) { fechar(); Estado.ultimoFoco = avatarDoTopo; acao() }
     Dialog(onDismissRequest = fechar) {
-        Column(Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(12.dp)).background(Cor.Painel).border(1.dp, Cor.Linha, RoundedCornerShape(12.dp)).padding(20.dp)) {
-            Text(a?.nome?.takeIf { it.isNotBlank() } ?: "Minha conta", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Store.login?.takeIf { it.isNotBlank() }?.let { Text("Login: $it", fontSize = 14.sp, color = Cor.Sub, modifier = Modifier.padding(top = 3.dp)) }
-            val venc = when {
-                a?.faturaVenc != null -> "Próximo vencimento: ${Dia.fmt(a.faturaVenc)}" + (a.faturaValor?.let { "  •  ${Conta.dinheiro(it)}" } ?: "")
-                a?.liberadoAte != null -> "Acesso liberado até ${Dia.fmt(a.liberadoAte)}"
-                else -> "Acesso liberado"
+        Column(
+            Modifier.widthIn(max = 400.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Cor.Painel)
+                .border(1.dp, Cor.Linha, RoundedCornerShape(12.dp)).padding(vertical = 10.dp),
+        ) {
+            var f by remember { mutableStateOf(false) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .foco(RoundedCornerShape(10.dp), escala = 1.02f, borda = false, focusRequester = fr, aoFocar = { f = it }) { abrir { Estado.abrirCliente() } }
+                    .background(if (f) Color.White else Color.Transparent)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AvatarImagem(Store.avatar, Store.login, 46.dp, forma = RoundedCornerShape(11.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(Store.login?.takeIf { it.isNotBlank() } ?: "Minha conta", fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        color = if (f) Color.Black else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (venc.isNotEmpty()) Text(venc, fontSize = 13.sp, color = if (f) Color(0xFF333333) else Cor.Sub, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp))
+                }
             }
-            Text(venc, fontSize = 15.sp, color = Color(0xFFD8D8E0), modifier = Modifier.padding(top = 12.dp))
-            Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Botao("Configurações", { fechar(); Estado.abrirAjustes() }, focusRequester = fr)
-                Botao("Sair da conta", { sair = true })
-            }
+            Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(Cor.Linha))
+            ItemMenu(Icones.ContaSite, "Área do cliente") { abrir { Estado.abrirCliente() } }
+            ItemMenu(Icones.RostoSite, "Trocar avatar") { fechar(); Estado.escolhendoAvatar = true }
+            ItemMenu(Icones.AtualizarSite, "Atualizar a lista agora") { fechar(); Estado.atualizarListaAgora() }
+            ItemMenu(Icons.Filled.Settings, "Configurações") { abrir { Estado.abrirAjustes() } }
+            ItemMenu(Icones.SairSite, "Sair da conta") { sair = true }
         }
     }
     if (sair) Confirmar(
@@ -332,6 +356,24 @@ private fun DialogoConta(fechar: () -> Unit) {
         aoSim = { sair = false; fechar(); Estado.sairDaConta(null) }, aoNao = { sair = false },
     )
     LaunchedEffect(Unit) { if (controle) { delay(150); try { fr.requestFocus() } catch (_: Exception) { } } }
+}
+
+@Composable
+private fun ItemMenu(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: String, onClick: () -> Unit) {
+    var f by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .foco(RoundedCornerShape(8.dp), escala = 1.02f, borda = false, aoFocar = { f = it }, onClick = onClick)
+            .background(if (f) Color.White else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icone, null, tint = if (f) Color.Black else Cor.Sub, modifier = Modifier.size(21.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(texto, fontSize = 16.sp, color = if (f) Color.Black else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Cor da busca com IA (a mesma do PC). */
@@ -474,7 +516,7 @@ fun BannerAtualizacao() {
     val v = Estado.novaVersao
     if (v == null) return
     val mostrar = Estado.bannerAtualizacao && Estado.tela == Tela.Principal && !Estado.playerNaTela &&
-        Estado.detalhes == null && !Estado.ajustes
+        Estado.detalhes == null && !Estado.ajustes && !Estado.cliente
     if (!mostrar) return
     val ctx = LocalContext.current
     val primeiro = remember { FocusRequester() }

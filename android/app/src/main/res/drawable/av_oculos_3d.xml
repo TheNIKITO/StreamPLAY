@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Óculos 3D" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M10 40 H90 V62 Q90 69 83 69 H61 Q55.5 69 53.5 63 L50 56 L46.5 63 Q44.5 69 39 69 H17 Q10 69 10 62Z"
+        android:fillColor="#FFF8FAFC" />
+    <path
+        android:pathData="M20.5,45 H39.5 A3.5,3.5 0 0 1 43,48.5 V59.5 A3.5,3.5 0 0 1 39.5,63 H20.5 A3.5,3.5 0 0 1 17,59.5 V48.5 A3.5,3.5 0 0 1 20.5,45 Z"
+        android:fillColor="#FFEF4444" />
+    <path
+        android:pathData="M60.5,45 H79.5 A3.5,3.5 0 0 1 83,48.5 V59.5 A3.5,3.5 0 0 1 79.5,63 H60.5 A3.5,3.5 0 0 1 57,59.5 V48.5 A3.5,3.5 0 0 1 60.5,45 Z"
+        android:fillColor="#FF3B82F6" />
+    <path
+        android:pathData="M20 49 L27 49"
+        android:fillColor="#FF000000"
+        android:fillAlpha="0.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeAlpha="0.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M60 49 L67 49"
+        android:fillColor="#FF000000"
+        android:fillAlpha="0.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeAlpha="0.6"
+        android:strokeLineCap="round" />
+</vector>

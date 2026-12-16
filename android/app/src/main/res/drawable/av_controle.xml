@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Gamer" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M30 35 H70 C82 35 89 50 89 63 C89 73 80 77 74 71 L66 62 H34 L26 71 C20 77 11 73 11 63 C11 50 18 35 30 35Z"
+        android:fillColor="#FFF9FAFB" />
+    <path
+        android:pathData="M24.8,47 H36.2 A1.8,1.8 0 0 1 38,48.8 V50.7 A1.8,1.8 0 0 1 36.2,52.5 H24.8 A1.8,1.8 0 0 1 23,50.7 V48.8 A1.8,1.8 0 0 1 24.8,47 Z"
+        android:fillColor="#FF064E3B" />
+    <path
+        android:pathData="M29.55,42.25 H31.45 A1.8,1.8 0 0 1 33.25,44.05 V55.45 A1.8,1.8 0 0 1 31.45,57.25 H29.55 A1.8,1.8 0 0 1 27.75,55.45 V44.05 A1.8,1.8 0 0 1 29.55,42.25 Z"
+        android:fillColor="#FF064E3B" />
+    <path
+        android:pathData="M64.2,44 A3.8,3.8 0 1 0 71.8,44 A3.8,3.8 0 1 0 64.2,44 Z"
+        android:fillColor="#FFEF4444" />
+    <path
+        android:pathData="M71.2,50.5 A3.8,3.8 0 1 0 78.8,50.5 A3.8,3.8 0 1 0 71.2,50.5 Z"
+        android:fillColor="#FF3B82F6" />
+    <path
+        android:pathData="M57.2,50.5 A3.8,3.8 0 1 0 64.8,50.5 A3.8,3.8 0 1 0 57.2,50.5 Z"
+        android:fillColor="#FFF59E0B" />
+    <path
+        android:pathData="M64.2,57 A3.8,3.8 0 1 0 71.8,57 A3.8,3.8 0 1 0 64.2,57 Z"
+        android:fillColor="#FF10B981" />
+</vector>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Sorriso" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M35,33 H35 A5,5 0 0 1 40,38 V45 A5,5 0 0 1 35,50 H35 A5,5 0 0 1 30,45 V38 A5,5 0 0 1 35,33 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M65,33 H65 A5,5 0 0 1 70,38 V45 A5,5 0 0 1 65,50 H65 A5,5 0 0 1 60,45 V38 A5,5 0 0 1 65,33 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M27 61 Q50 82 73 61"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avatar "Foguete" do site (web/js/avatares.js), convertido por um script. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path
+        android:pathData="M16.2,22 A1.8,1.8 0 1 0 19.8,22 A1.8,1.8 0 1 0 16.2,22 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M78.5,16 A1.5,1.5 0 1 0 81.5,16 A1.5,1.5 0 1 0 78.5,16 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M84.2,70 A1.8,1.8 0 1 0 87.8,70 A1.8,1.8 0 1 0 84.2,70 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M12.6,78 A1.4,1.4 0 1 0 15.4,78 A1.4,1.4 0 1 0 12.6,78 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.7" />
+    <group android:rotation="45" android:pivotX="50" android:pivotY="50">
+        <path
+            android:pathData="M45 74 Q50 95 55 74Z"
+            android:fillColor="#FFF59E0B" />
+        <path
+            android:pathData="M50 12 C63 25 65 44 63 64 H37 C35 44 37 25 50 12Z"
+            android:fillColor="#FFF8FAFC" />
+        <path
+            android:pathData="M43,39 A7,7 0 1 0 57,39 A7,7 0 1 0 43,39 Z"
+            android:fillColor="#FF38BDF8"
+            android:strokeColor="#FF172554"
+            android:strokeWidth="3" />
+        <path
+            android:pathData="M37 50 L25 67 L37 65Z M63 50 L75 67 L63 65Z"
+            android:fillColor="#FFEF4444" />
+        <path
+            android:pathData="M41 64 H59 L55 73 H45Z"
+            android:fillColor="#FF64748B" />
+    </group>
+</vector>

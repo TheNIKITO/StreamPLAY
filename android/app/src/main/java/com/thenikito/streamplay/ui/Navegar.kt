@@ -34,6 +34,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.drawBehind
+import com.thenikito.streamplay.Top10
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -235,6 +238,9 @@ private fun Feed(lib: Library, kind: Kind?, aoCategorias: () -> Unit, verTudo: (
         if (favs.isNotEmpty()) l.add(Linha("Minha lista", favs.take(40).map { cartao(it) }, favs.size, favs))
         l
     }
+    // Top 10 da semana (igual ao site): só aparece com pelo menos 3 que existem na lista deste cliente
+    val top10 = Estado.top10
+    val top = remember(lib, kind, top10) { Top10.de(lib, top10, kind) }
     val escopo = rememberCoroutineScope()
     val estado = rememberLazyListState()
     LaunchedEffect(estado) {
@@ -265,6 +271,7 @@ private fun Feed(lib: Library, kind: Kind?, aoCategorias: () -> Unit, verTudo: (
     ) {
         // quando o foco volta para o destaque, mostra ele inteiro (título e descrição)
         item(key = "destaque") { Destaque(pool, kind, kind != null && cats.size > 1, aoCategorias) { escopo.launch { estado.animateScrollToItem(0) } } }
+        if (top.size >= 3) item(key = "top10") { FileiraTop10(kind, top) }
         items(dinamicas, key = { "d:" + it.titulo }) { l -> Fileira(l.titulo, l.cartoes, l.total, l.todos?.let { t -> { verTudo(l.titulo, t) } }, l.continuar) }
         items(cats, key = { "c:" + it.titulo + "|" + it.cat.name }) { l ->
             val c = l.cat
@@ -446,15 +453,89 @@ private fun Fileira(titulo: String, cartoes: List<Cartao>, total: Int, verTudo: 
     }
 }
 
+// ---------- Top 10 da semana ----------
+
+/** A fileira do Top 10: o selo "TOP 10", o título e as capas com o número grande atrás (como no site). */
+@Composable
+private fun FileiraTop10(kind: Kind?, itens: List<Item>) {
+    val m = medidas()
+    val titulo = when (kind) { Kind.Movie -> "Filmes mais vistos da semana"; Kind.Series -> "Séries mais vistas da semana"; else -> "Mais vistos da semana" }
+    val sub = when (kind) {
+        Kind.Movie -> "O que mais assistiram no StreamPLAY"
+        Kind.Series -> "As que mais assistiram no StreamPLAY"
+        else -> "Filmes e séries que mais assistiram no StreamPLAY"
+    }
+    Column(
+        Modifier
+            .padding(top = 14.dp)
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color(0x21E50914), 0.55f to Color(0x0AE50914), 1f to Color.Transparent))
+            .drawBehind { drawRect(Color(0x59E50914), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+            .padding(top = 14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = m.margem), verticalAlignment = Alignment.CenterVertically) {
+            val lado = if (m.largo) 42.dp else 36.dp
+            Column(
+                Modifier.size(lado).clip(RoundedCornerShape(5.dp)).background(Cor.Vermelho),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Text("TOP", color = Color.White, fontSize = if (m.largo) 9.sp else 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 9.sp)
+                Text("10", color = Color.White, fontSize = if (m.largo) 19.sp else 16.sp, fontWeight = FontWeight.Black, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, color = Color.White, fontSize = if (m.largo) 20.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, color = Cor.Sub, fontSize = if (m.largo) 13.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = m.margem, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            itemsIndexed(itens, key = { _, it -> "top:" + it.key }) { i, it -> CartaoTop10(i + 1, it) }
+        }
+    }
+}
+
+/** Capa do Top 10: o número grande (contorno branco; vermelho com o foco) atrás da capa, à esquerda. */
+@Composable
+private fun CartaoTop10(posicao: Int, item: Item) {
+    val m = medidas()
+    var focado by remember { mutableStateOf(false) }
+    val dez = posicao == 10
+    val largura = m.cartao * (if (dez) 2.02f else 1.62f)
+    val alturaCapa = m.cartao * 1.5f
+    val fonte = with(androidx.compose.ui.platform.LocalDensity.current) { (m.cartao * 1.38f).toSp() }
+    val contorno = with(androidx.compose.ui.platform.LocalDensity.current) { (if (m.largo) 5.dp else 3.5.dp).toPx() }
+    Box(Modifier.width(largura)) {
+        Box(Modifier.width(largura).height(alturaCapa), contentAlignment = Alignment.BottomStart) {
+            val estilo = androidx.compose.ui.text.TextStyle(
+                fontSize = fonte, fontWeight = FontWeight.Black, lineHeight = fonte * 0.8f,
+                letterSpacing = fonte * (if (dez) -0.14f else -0.09f),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Bottom, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            )
+            // contorno embaixo e o preenchimento escuro por cima (como o paint-order: stroke fill do site)
+            Text("$posicao", style = estilo.copy(
+                color = if (focado) Cor.VermelhoClaro else Color(0xD1FFFFFF),
+                drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = contorno * 2, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+            ), maxLines = 1, softWrap = false)
+            Text("$posicao", style = estilo.copy(color = Color(0xFF0B0B0E)), maxLines = 1, softWrap = false)
+        }
+        CartaoPoster(Cartao(item), Modifier.width(m.cartao).align(Alignment.TopEnd), aoFocar = { focado = it })
+    }
+}
+
 /** Capa em pé (como no app antigo), com o nome embaixo. */
 @Composable
-fun CartaoPoster(c: Cartao, modifier: Modifier = Modifier, focusRequester: FocusRequester? = null) {
+fun CartaoPoster(c: Cartao, modifier: Modifier = Modifier, focusRequester: FocusRequester? = null, aoFocar: ((Boolean) -> Unit)? = null) {
     Column(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .foco(RoundedCornerShape(6.dp), focusRequester = focusRequester, onLongClick = { favoritar(c.item) }) { Estado.abrirCartao(c) },
+                .foco(RoundedCornerShape(6.dp), focusRequester = focusRequester, aoFocar = aoFocar, onLongClick = { favoritar(c.item) }) { Estado.abrirCartao(c) },
         ) {
             Imagem(c.item.logo, c.item.name, Modifier.fillMaxSize())
             if (c.isNew) Selo("NOVO", Modifier.align(Alignment.TopStart).padding(6.dp))

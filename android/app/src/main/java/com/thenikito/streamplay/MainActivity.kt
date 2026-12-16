@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("playger_url")?.let { Conta.base = it }
             intent.getStringExtra("lista")?.let { Store.source = it; Store.save() }
             intent.getStringExtra("ia_url")?.let { Ia.url = it }
+            intent.getStringExtra("top10_url")?.let { Top10.url = it }
             // o emulador é de TV: "--ez celular true" mostra o app como num celular (botão de transmitir etc.)
             if (intent.getBooleanExtra("celular", false)) com.thenikito.streamplay.ui.forcarCelular = true
         }
