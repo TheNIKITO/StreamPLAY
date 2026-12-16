@@ -41,6 +41,15 @@ if (Test-Path $gradle) {
 }
 
 if (-not $Notas) { $Notas = "StreamPLAY $Versao" }
-gh release create "v$Versao" @arquivos --title "StreamPLAY $Versao" --notes $Notas
-if ($LASTEXITCODE -ne 0) { throw "Não consegui criar a release no GitHub" }
+# As notas vão por arquivo: no Windows PowerShell 5.1, aspas dentro de --notes quebram o comando do gh
+# (ex.: "Próximo episódio automático" virava "no matches found for `episódio`").
+$arquivoNotas = Join-Path $env:TEMP "streamplay-notas-$Versao.md"
+[IO.File]::WriteAllText($arquivoNotas, $Notas, (New-Object Text.UTF8Encoding $false))
+try {
+    gh release create "v$Versao" @arquivos --title "StreamPLAY $Versao" --notes-file $arquivoNotas
+    $releaseOk = $LASTEXITCODE -eq 0
+} finally {
+    Remove-Item $arquivoNotas -ErrorAction SilentlyContinue
+}
+if (-not $releaseOk) { throw "Não consegui criar a release no GitHub" }
 Write-Host "Release v$Versao publicada."
