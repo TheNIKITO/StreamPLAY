@@ -45,6 +45,10 @@ public static class Conta
         public string Lista { get; init; }  // link da lista que o painel entrega com o login (vazio = o cliente escolhe)
         public string PixUrl { get; init; } // servidor do Pix automático (vazio = desligado no painel)
         public Teste Teste { get; set; }    // cadastro pelo site com teste grátis (null = cliente normal)
+        // área do cliente: a próxima fatura que o painel vai criar, o valor e o ciclo do plano (meses por fatura)
+        public DateTime? ProxVenc { get; init; }
+        public double? Valor { get; init; }
+        public int Ciclo { get; init; } = 1;
     }
 
     /// <summary>
@@ -53,22 +57,76 @@ public static class Conta
     /// </summary>
     public record Teste(double Horas, DateTimeOffset? Fim, bool Cortado, bool Bloq, string Url);
 
-    /// <summary>Pix automático: o QR Code (PNG em base64) e o "copia e cola" do que o cliente deve.</summary>
-    public record Pix(bool Pendente, double Valor, int Faturas, string Copia, string Qr);
+    /// <summary>
+    /// Pix automático: o QR Code (PNG em base64) e o "copia e cola" do que o cliente deve. Pagando adiantado pela área
+    /// do cliente: Meses pagos, Ate = até quando fica em dia, Expira = até quando o Pix vale.
+    /// </summary>
+    public record Pix(bool Pendente, double Valor, int Faturas, string Copia, string Qr, int Meses = 0, DateTime? Ate = null, DateTimeOffset? Expira = null);
 
-    /// <summary>Pede ao servidor do Pix (Mercado Pago) o Pix do que está em aberto. Erro: a mensagem do servidor.</summary>
-    public static async Task<Pix> PixAsync(string url, string acessoId, CancellationToken ct = default)
+    /// <summary>O servidor do Pix respondeu com um erro (a mensagem dele é para o cliente).</summary>
+    public class ErroPix(string msg) : InvalidOperationException(msg);
+
+    /// <summary>
+    /// Pede ao servidor do Pix (Mercado Pago) o Pix do que está em aberto (ou, com meses = 1, 3 ou 6, o de pagar esses
+    /// meses adiantado, pela área do cliente). Erro: ErroPix com a mensagem do servidor.
+    /// </summary>
+    public static async Task<Pix> PixAsync(string url, string acessoId, int meses = 0, CancellationToken ct = default)
     {
-        var corpo = new StringContent(JsonSerializer.Serialize(new { acesso = acessoId }), Encoding.UTF8, "application/json");
-        using var resp = await Http.PostAsync(url.TrimEnd('/') + "/pix", corpo, ct);
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        object corpo = meses > 0 ? new { acesso = acessoId, meses } : new { acesso = acessoId };
+        using var doc = await PostarPix(url, "/pix", corpo, "Não foi possível gerar o Pix agora.", ct);
         var j = doc.RootElement;
-        string S(string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-        if (!resp.IsSuccessStatusCode) throw new InvalidOperationException(S("erro") ?? "Não foi possível gerar o Pix agora.");
-        return new(j.TryGetProperty("pendente", out var p) && p.ValueKind == JsonValueKind.True,
-            j.TryGetProperty("valor", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0,
-            j.TryGetProperty("faturas", out var f) && f.ValueKind == JsonValueKind.Number ? f.GetInt32() : 1, S("copia"), S("qr"));
+        return new(Sim(j, "pendente"), Num(j, "valor") ?? 0, (int)(Num(j, "faturas") ?? 1), Str(j, "copia"), Str(j, "qr"),
+            (int)(Num(j, "meses") ?? 0), Dia(Str(j, "ate")), Num(j, "expira") is { } ms && ms > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null);
     }
+
+    /// <summary>Uma opção de "pagar adiantado": quantos meses, quanto fica e até quando o cliente fica em dia.</summary>
+    public record Opcao(int Meses, double Valor, int Faturas, DateTime? Ate);
+    public record Renovacao(bool Teste, int Ciclo, double Valor, DateTime? ProxVenc, List<Opcao> Opcoes);
+
+    /// <summary>Área do cliente: quanto fica pagar 1, 3 ou 6 meses e até quando fica em dia (o servidor do Pix calcula).</summary>
+    public static async Task<Renovacao> RenovarAsync(string url, string acessoId, CancellationToken ct = default)
+    {
+        using var doc = await PostarPix(url, "/renovar", new { acesso = acessoId }, "Não foi possível consultar os planos agora.", ct);
+        var j = doc.RootElement;
+        var ops = new List<Opcao>();
+        if (j.TryGetProperty("opcoes", out var a) && a.ValueKind == JsonValueKind.Array)
+            foreach (var o in a.EnumerateArray())
+                if (o.ValueKind == JsonValueKind.Object && (int)(Num(o, "meses") ?? 0) is var m && m > 0)
+                    ops.Add(new(m, Num(o, "valor") ?? 0, (int)(Num(o, "faturas") ?? 1), Dia(Str(o, "ate"))));
+        return new(Sim(j, "teste"), Math.Max(1, (int)(Num(j, "ciclo") ?? 1)), Num(j, "valor") ?? 0, Dia(Str(j, "proxVenc")), ops);
+    }
+
+    static async Task<JsonDocument> PostarPix(string url, string caminho, object corpo, string falha, CancellationToken ct)
+    {
+        HttpResponseMessage resp;
+        try
+        {
+            using var c = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            using var junto = CancellationTokenSource.CreateLinkedTokenSource(ct, c.Token);
+            resp = await PixHttp.PostAsync(url.TrimEnd('/') + caminho,
+                new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json"), junto.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new ErroPix(falha); }
+        using (resp)
+        {
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct)); }
+            catch (JsonException) { throw new ErroPix(falha); }
+            if (resp.IsSuccessStatusCode && doc.RootElement.ValueKind == JsonValueKind.Object) return doc;
+            var erro = doc.RootElement.ValueKind == JsonValueKind.Object ? Str(doc.RootElement, "erro") : null;
+            doc.Dispose();
+            throw new ErroPix(string.IsNullOrWhiteSpace(erro) ? falha : erro);
+        }
+    }
+
+    // o servidor do Pix demora mais que o Firestore para responder (fala com o Mercado Pago)
+    static readonly HttpClient PixHttp = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    static string Str(JsonElement j, string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    static double? Num(JsonElement j, string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+    static bool Sim(JsonElement j, string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
+    static DateTime? Dia(string s) =>
+        DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     /// <param name="Aparelhos">bloqueado porque o limite de aparelhos está cheio (não é falta de pagamento)</param>
     public record Resultado(Estado Estado, string Titulo, string Mensagem, Acesso Acesso, DateTime Hoje, bool Aparelhos = false);
@@ -141,7 +199,7 @@ public static class Conta
     static string _aparelhosOk;
     static DateTime _aparelhosEm;
 
-    public record Aparelho(string Id, string Nome, DateTimeOffset Visto, string Hw = null);
+    public record Aparelho(string Id, string Nome, DateTimeOffset Visto, string Hw = null, string Tipo = null, bool Online = false);
 
     public static string NomeDoAparelho => "PC – " + Environment.MachineName;
 
@@ -223,9 +281,77 @@ public static class Conta
             aid = aid[(aid.LastIndexOf('/') + 1)..];
             var visto = Campo(f, "visto") is { } v && v.TryGetProperty("timestampValue", out var t)
                         && DateTimeOffset.TryParse(t.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dt) ? dt : DateTimeOffset.MinValue;
-            l.Add(new Aparelho(aid, Texto(f, "nome") ?? "Aparelho", visto, Texto(f, "hw")));
+            l.Add(new Aparelho(aid, Texto(f, "nome") ?? "Aparelho", visto, Texto(f, "hw"), Texto(f, "tipo"), Bool(f, "online")));
         }
         return l;
+    }
+
+    // ---------- área do cliente: os aparelhos da conta, tirar um aparelho e o avatar ----------
+
+    /// <summary>Um aparelho na área do cliente: Eu = este PC; Online = com o app aberto agora.</summary>
+    public record ApConta(string Id, string Nome, string Tipo, DateTimeOffset Visto, bool Online, bool Eu);
+
+    /// <summary>Os aparelhos que contam no limite (vistos nos últimos 30 dias), este primeiro. Erro: InvalidOperationException.</summary>
+    public static async Task<List<ApConta>> ListarAparelhosAsync(string id, CancellationToken ct = default)
+    {
+        HttpResponseMessage resp;
+        try { resp = await Http.GetAsync(Base + id + "/aparelhos?pageSize=300&key=" + ChaveApi, ct); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new InvalidOperationException("Não consegui ver os aparelhos agora."); }
+        using (resp)
+        {
+            if (!resp.IsSuccessStatusCode) throw new InvalidOperationException("Não consegui ver os aparelhos agora.");
+            var agora = resp.Headers.Date ?? DateTimeOffset.UtcNow;
+            var eu = Store.MeuAparelho();
+            return LerAparelhos(await resp.Content.ReadAsStringAsync(ct))
+                .Where(a => agora - a.Visto < Inativo)
+                .Select(a => new ApConta(a.Id, a.Nome, a.Tipo ?? "pc", a.Visto, a.Online && agora - a.Visto < TimeSpan.FromMinutes(11), a.Id == eu))
+                .OrderByDescending(a => a.Eu).ThenByDescending(a => a.Visto).ToList();
+        }
+    }
+
+    /// <summary>Tira um aparelho da conta (as regras do Firestore não deixam em conta de teste grátis). Erro: a mensagem.</summary>
+    public static async Task RemoverAparelhoAsync(string id, string aid, CancellationToken ct = default)
+    {
+        int codigo;
+        try
+        {
+            using var resp = await Http.DeleteAsync(Base + id + "/aparelhos/" + aid + "?key=" + ChaveApi, ct);
+            codigo = (int)resp.StatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { codigo = -1; }
+        if (codigo is < 200 or > 299)
+            throw new InvalidOperationException(codigo == 403 ? "Esta conta não pode remover aparelhos." : "Não consegui remover agora. Tente de novo.");
+        if (_aparelhosOk == id) _aparelhosOk = null;   // confere de novo na próxima vez
+    }
+
+    // avatar: acessos/{id}/sync/perfil = { av, at } (o mesmo do site e do Android: "iniciais" = nenhum)
+    public static async Task<string> LerAvatarAsync(string id, CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await Http.GetAsync(Base + id + "/sync/perfil?key=" + ChaveApi, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+            return doc.RootElement.TryGetProperty("fields", out var f) ? Texto(f, "av") : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException) { return null; }
+    }
+
+    public static async Task<bool> GravarAvatarAsync(string id, string av, CancellationToken ct = default)
+    {
+        try
+        {
+            var raiz = Base[..Base.TrimEnd('/').LastIndexOf('/')];   // .../documents
+            var escrita = new Dictionary<string, object>
+            {
+                ["update"] = new { name = $"projects/{Projeto}/databases/(default)/documents/acessos/{id}/sync/perfil", fields = new { av = new { stringValue = av } } },
+                ["updateTransforms"] = new[] { new { fieldPath = "at", setToServerValue = "REQUEST_TIME" } },
+            };
+            var corpo = JsonSerializer.Serialize(new { writes = new[] { escrita } });
+            using var resp = await Http.PostAsync(raiz + ":commit?key=" + ChaveApi, new StringContent(corpo, Encoding.UTF8, "application/json"), ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
     }
 
     /// <summary>Mesma regra do painel: desativado, bloqueio manual, teste grátis ou fatura vencida além da tolerância.</summary>
@@ -311,6 +437,9 @@ public static class Conta
             Lista = Texto(f, "lista"),
             PixUrl = Texto(f, "pixUrl"),
             Teste = teste,
+            ProxVenc = Data(f, "proxVenc"),
+            Valor = Numero(f, "valor"),
+            Ciclo = Math.Max(1, (int)(Numero(f, "ciclo") ?? 1)),
         };
     }
 

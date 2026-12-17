@@ -100,6 +100,7 @@ public class Card : INotifyPropertyChanged
     public string Sub { get; init; }
     public bool IsNew { get; init; }
     public bool Direct { get; init; }   // clicar já começa a tocar (Continuar assistindo)
+    public int Posicao { get; init; }   // Top 10 da semana: o número grande atrás da capa
     public string Initials
     {
         get

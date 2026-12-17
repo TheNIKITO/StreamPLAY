@@ -38,13 +38,26 @@ public partial class RowStrip : UserControl
     void Bind()
     {
         if (DataContext is not RowVM vm) return;
+        _top10 = vm.Top10;
         TitleText.Text = vm.Title;
-        AllBtn.Visibility = vm.CanShowAll ? Visibility.Visible : Visibility.Collapsed;
+        AllBtn.Visibility = vm.CanShowAll && !vm.Top10 ? Visibility.Visible : Visibility.Collapsed;
         AllText.Text = vm.Total > vm.Cards.Count ? $"Ver tudo ({vm.Total})" : "Ver tudo";
-        var nome = vm.Kind == Kind.Channel ? "ChannelCard" : vm.Continue ? "ContinueCard" : "PosterCard";
+        // Top 10 da semana: o selo e o título próprios no lugar do título com o traço vermelho
+        Titulo.Visibility = vm.Top10 ? Visibility.Collapsed : Visibility.Visible;
+        TopTitulo.Visibility = TopFundo.Visibility = vm.Top10 ? Visibility.Visible : Visibility.Collapsed;
+        if (vm.Top10)
+        {
+            TopTexto.Text = vm.Title;
+            TopSub.Text = vm.Kind == Kind.Series && vm.Title.StartsWith("Séries") ? "As que mais assistiram no StreamPLAY"
+                : vm.Title.StartsWith("Filmes") ? "O que mais assistiram no StreamPLAY" : "Filmes e séries que mais assistiram no StreamPLAY";
+        }
+        var nome = vm.Top10 ? "Top10Card" : vm.Kind == Kind.Channel ? "ChannelCard" : vm.Continue ? "ContinueCard" : "PosterCard";
         if (!Modelos.TryGetValue(nome, out var modelo))
         {
-            modelo = Modelos[nome] = new DataTemplate { VisualTree = Wrap((DataTemplate)FindResource(nome), vm.Kind == Kind.Channel ? 230 : 168) };
+            modelo = Modelos[nome] = new DataTemplate
+            {
+                VisualTree = vm.Top10 ? Top10Card() : Wrap((DataTemplate)FindResource(nome), vm.Kind == Kind.Channel ? 230 : 168),
+            };
             modelo.Seal();
         }
         // setas no meio da imagem dos cartazes
@@ -58,11 +71,21 @@ public partial class RowStrip : UserControl
         Shift.BeginAnimation(TranslateTransform.XProperty, null);
         Shift.X = 0;
         Montar(0);
-        Margin = new Thickness(0, 0, 0, 6);
+        Margin = vm.Top10 ? new Thickness(0, 4, 0, 14) : new Thickness(0, 0, 0, 6);
         UpdateArrows();
     }
 
-    double Cartao => (DataContext is RowVM { Kind: Kind.Channel } ? 230 : 168) + 8;
+    bool _top10;
+    double Cartao => (_top10 ? CartaoTop10.Capa * 1.62 : DataContext is RowVM { Kind: Kind.Channel } ? 230 : 168) + 8;
+    // o 10º cartão do Top 10 é mais largo (o "10" tem dois números)
+    double Extra => _top10 && _todos.Count >= 10 ? CartaoTop10.Capa * 0.4 : 0;
+
+    static FrameworkElementFactory Top10Card()
+    {
+        var f = new FrameworkElementFactory(typeof(CartaoTop10));
+        f.SetValue(MarginProperty, new Thickness(0, 0, 8, 0));
+        return f;
+    }
 
     // Garante montados os cartazes que aparecem com a fileira deslocada em "ate" (mais um de folga).
     void Montar(double ate)
@@ -85,7 +108,7 @@ public partial class RowStrip : UserControl
 
     double View => Math.Max(0, Viewport.ActualWidth - 2 * Gutter);
     // largura da fileira inteira, contando os cartazes que ainda não foram montados
-    double Max => Math.Max(0, _todos.Count * Cartao - 8 - View);
+    double Max => Math.Max(0, _todos.Count * Cartao + Extra - 8 - View);
     double Step => Math.Max(Cartao, Math.Floor((View + 8) / Cartao) * Cartao);
 
     void Left_Click(object sender, RoutedEventArgs e) => Page(-1);

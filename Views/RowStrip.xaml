@@ -8,8 +8,31 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
+    <!-- Top 10 da semana: fundo vermelho bem leve que some para baixo, com uma linha em cima -->
+    <Border x:Name="TopFundo" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False" BorderBrush="#59E50914" BorderThickness="0,1,0,0">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#21E50914" Offset="0"/>
+          <GradientStop Color="#0AE50914" Offset="0.55"/>
+          <GradientStop Color="#00E50914" Offset="1"/>
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+    <DockPanel x:Name="TopTitulo" Margin="56,16,56,0" Visibility="Collapsed">
+      <Border Width="42" Height="42" CornerRadius="5" Background="#E50914" Margin="0,0,12,0" VerticalAlignment="Center">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="TOP" FontSize="9.5" FontWeight="Black" Foreground="White" HorizontalAlignment="Center" Margin="0,0,0,-3"/>
+          <TextBlock Text="10" FontSize="19" FontWeight="Black" Foreground="White" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="TopTexto" FontSize="22" FontWeight="Bold" Foreground="White"/>
+        <TextBlock x:Name="TopSub" FontSize="13.5" Foreground="#B3B3BC"/>
+      </StackPanel>
+    </DockPanel>
+
     <!-- Título com o traço vermelho; "Ver tudo" à direita -->
-    <DockPanel Margin="56,0,56,0">
+    <DockPanel x:Name="Titulo" Margin="56,0,56,0">
       <Button x:Name="AllBtn" DockPanel.Dock="Right" Tag="all" Style="{StaticResource LinkBtn}" VerticalAlignment="Center"
               Foreground="#D0D0D8" FontSize="14.5" FontWeight="SemiBold">
         <StackPanel Orientation="Horizontal">

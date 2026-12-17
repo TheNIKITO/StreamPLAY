@@ -24,7 +24,8 @@ public class AppData
     public int Volume { get; set; } = 80;
     // abrir o player já em tela cheia (nome novo na 1.3.1 = começa desligado para todos; o player abre como a janela está)
     public bool TelaCheiaAoAbrir { get; set; }
-    public bool AutoNext { get; set; } = true;
+    // o próximo episódio toca sozinho sempre (a opção saiu das Configurações na 1.4.5; o valor salvo antes não conta mais)
+    [System.Text.Json.Serialization.JsonIgnore] public bool AutoNext => true;
     // status do Discord (Rich Presence) com o que está assistindo
     public bool DiscordStatus { get; set; } = true;
     // novidades do PLAYGER que já apareceram no popup deste aparelho (cada uma aparece uma vez)
@@ -44,6 +45,8 @@ public class AppData
     public DateTime ContaOk { get; set; }
     // Código aleatório deste PC no limite de aparelhos (criado na primeira vez).
     public string Aparelho { get; set; }
+    // avatar escolhido (web/js/avatares.js: "pipoca", "robo"...; null = as iniciais do login), igual nos aparelhos da conta
+    public string Avatar { get; set; }
 }
 
 public static class Store

@@ -17,6 +17,7 @@ public class RowVM
     public IList<Item> All { get; init; }
     public bool Dynamic { get; init; }
     public bool Continue { get; init; }   // "Continuar assistindo": cartão com nome, episódio e progresso embaixo
+    public bool Top10 { get; init; }      // Top 10 da semana: o selo, o número grande atrás de cada capa
 }
 
 public class GridRowVM
@@ -98,11 +99,14 @@ public partial class BrowseView : UserControl, IPage
         SizeChanged += (_, _) => { if (_hero != null) _hero.Height = HeroHeight(); _resizeTimer.Stop(); _resizeTimer.Start(); };
         Loaded += (_, _) =>
         {
+            Top10.Mudou -= AtualizarTop10;
+            Top10.Mudou += AtualizarTop10;
+            AtualizarTop10();
             _sv ??= UI.Find<ScrollViewer>(Feed);
             if (_sv != null) { _sv.ScrollChanged -= OnScroll; _sv.ScrollChanged += OnScroll; }
             if (_gridItems == null && TemFeed) _heroTimer.Start();
         };
-        Unloaded += (_, _) => _heroTimer.Stop();
+        Unloaded += (_, _) => { _heroTimer.Stop(); Top10.Mudou -= AtualizarTop10; };
 
         if (!TemFeed) ShowGrid("Minha lista", Favorites(), isRoot: true);
         else BuildFeed();
@@ -152,6 +156,7 @@ public partial class BrowseView : UserControl, IPage
         _heroIndex = Random.Shared.Next(_heroPool.Count);
         _hero = new HeroVM { Item = _heroPool[_heroIndex], Height = ActualHeight > 0 ? HeroHeight() : 640 };
         _feed.Add(_hero);
+        if (LinhaTop10() is { } top) _feed.Add(top);
 
         foreach (var row in DynamicRows()) _feed.Add(row);
         foreach (var c in cats)
@@ -191,6 +196,7 @@ public partial class BrowseView : UserControl, IPage
         _heroIndex = Random.Shared.Next(_heroPool.Count);
         _hero = new HeroVM { Item = _heroPool[_heroIndex], Height = ActualHeight > 0 ? HeroHeight() : 640 };
         _feed.Add(_hero);
+        if (LinhaTop10() is { } top) _feed.Add(top);
 
         foreach (var row in DynamicRows()) _feed.Add(row);
         RowVM Linha(Category c, Kind k) => new()
@@ -223,6 +229,34 @@ public partial class BrowseView : UserControl, IPage
             yield return new RowVM { Title = "Minha lista", Kind = kind ?? Kind.Movie, Cards = favs.Take(40).Select(i => MakeCard(i)).ToList(), Total = favs.Count, All = favs, Dynamic = true };
     }
 
+    // Top 10 da semana (igual ao site e ao Android): logo abaixo do banner, só com pelo menos 3 que existem na lista
+    RowVM LinhaTop10()
+    {
+        var top = Top10.De(_lib, _home ? null : _kind);
+        if (top.Count < 3) return null;
+        return new RowVM
+        {
+            Title = _kind == Kind.Movie ? "Filmes mais vistos da semana" : _kind == Kind.Series ? "Séries mais vistas da semana" : "Mais vistos da semana",
+            Kind = _kind ?? Kind.Movie, Total = top.Count, Top10 = true,
+            Cards = top.Select((it, n) => new Card(it) { Sub = it.Meta, Posicao = n + 1 }).ToList(),
+        };
+    }
+
+    // chegou um Top 10 novo (ou a página abriu depois dele): troca só a fileira, sem mexer no resto
+    void AtualizarTop10()
+    {
+        if (_hero == null || !TemFeed || _gridItems != null || !_feed.Contains(_hero)) return;
+        var nova = LinhaTop10();
+        int i = _feed.IndexOf(_hero) + 1;
+        var velha = i < _feed.Count ? _feed[i] as RowVM : null;
+        if (velha is { Top10: true })
+        {
+            if (nova != null && nova.Cards.Select(c => c.Item).SequenceEqual(velha.Cards.Select(c => c.Item))) return;
+            _feed.RemoveAt(i);
+        }
+        if (nova != null) _feed.Insert(i, nova);
+    }
+
     Card MakeCard(Item i, bool inRelease = false) => new(i)
     {
         Sub = i.Meta,
@@ -239,7 +273,8 @@ public partial class BrowseView : UserControl, IPage
         if (_hero == null) { BuildFeed(); return; }
         // troca só as fileiras dinâmicas (continuar assistindo / minha lista)
         for (int i = _feed.Count - 1; i >= 0; i--) if (_feed[i] is RowVM { Dynamic: true }) _feed.RemoveAt(i);
-        int at = 1;
+        int at = _feed.IndexOf(_hero) + 1;
+        if (at < _feed.Count && _feed[at] is RowVM { Top10: true }) at++;
         foreach (var row in DynamicRows()) _feed.Insert(at++, row);
         _hero.RefreshText();
     }

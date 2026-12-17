@@ -87,10 +87,50 @@ public partial class MainWindow : Window
     }
     bool _abrirMaximizada;
 
+    // STREAMPLAY_TESTE_FUNDO ("largura,altura,x,y") só existe para testes: a janela abre quase toda fora da tela (o WPF só
+    // desenha a janela que encosta num monitor: x,y = o último pixel de um monitor), sem foco e sem ícone na barra de
+    // tarefas (o teste tira fotos dela e clica pela automação sem atrapalhar quem está usando o PC)
+    static readonly string[] TesteFundo = Environment.GetEnvironmentVariable("STREAMPLAY_TESTE_FUNDO")?.Split(',');
+    void AbrirFora()
+    {
+        if (TesteFundo is not [var w, var h, var x, var y]) return;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Width = double.Parse(w);
+        Height = double.Parse(h);
+        Left = double.Parse(x);
+        Top = double.Parse(y);
+        ShowActivated = false;
+        ShowInTaskbar = false;
+        _abrirMaximizada = false;
+        // o teste pede uma foto escrevendo o caminho do PNG em foto-pedido.txt (na pasta de dados): a janela se desenha
+        // sozinha no arquivo, mesmo com os monitores apagados
+        var pedido = System.IO.Path.Combine(Store.Dir, "foto-pedido.txt");
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        t.Tick += (_, _) =>
+        {
+            if (!File.Exists(pedido)) return;
+            try
+            {
+                var destino = File.ReadAllText(pedido).Trim();
+                File.Delete(pedido);
+                var el = (FrameworkElement)Content;
+                var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bmp.Render(el);
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                using var f = File.Create(destino);
+                enc.Save(f);
+            }
+            catch (Exception ex) { App.Log(ex); }
+        };
+        t.Start();
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         CaberNaTela();
+        AbrirFora();
         foreach (var el in new FrameworkElement[] { PageHost, TopBar, OverlayHost, UpdateBanner, ToastBox, WinBtns }) el.LayoutTransform = _escala;
         SizeChanged += (_, _) => AjustarEscala();
         I = this;
@@ -198,6 +238,7 @@ public partial class MainWindow : Window
     {
         Lib = lib;
         _ = Guia.CarregarAsync(lib);   // guia de programação dos canais (em segundo plano)
+        _ = Top10.AtualizarAsync();    // Top 10 da semana (o servidor recalcula a cada 3 horas)
         _inicio = _movies = _series = null;
         _channels = null;
         if (NaTelaDeConta) return;   // lista recarregou por trás da tela de login: só aparece depois de entrar
@@ -208,6 +249,7 @@ public partial class MainWindow : Window
     // Lista online (GitHub, Firebase Hosting, Dropbox...): confere novidades a cada 10 min e ao voltar para o app.
     async Task CheckRemote()
     {
+        _ = Top10.AtualizarAsync();   // só baixa de novo depois de 3 horas
         var src = Store.D.Source;
         if (_checkingRemote || Lib == null || !M3U.IsUrl(src ?? "")) return;
         _checkingRemote = true;
@@ -332,6 +374,7 @@ public partial class MainWindow : Window
         bool mudou = !string.IsNullOrEmpty(lista) && M3U.IsUrl(lista) && lista != Store.D.Source;
         if (mudou) Store.D.Source = lista;
         Store.Save();
+        AtualizarAvatar();   // as iniciais do login (ou o avatar) no botão do perfil
         _ultimaConta = DateTime.Now;
         _contaTimer.Start();
         AgendarFimDoTeste(r);
@@ -364,6 +407,7 @@ public partial class MainWindow : Window
         _onlineTimer.Start();
         _ = Conta.SinalAsync(id, true);
         _ = EnviarOuBaixar();
+        _ = LerAvatar(id);
     }
 
     // ---------- Sincronização (continuar assistindo e Minha lista entre os aparelhos da conta) ----------
@@ -380,6 +424,7 @@ public partial class MainWindow : Window
         var id = _onlineId;
         if (id == null) return;
         _ultimaBaixa = DateTime.Now;
+        _ = LerAvatar(id);
         if (await Sincronia.BaixarAsync(id)) AtualizarTelas();
         if (Sincronia.Sujo) await EnviarSincroniaAsync();   // aqui tinha coisa que a nuvem não tinha
     }
@@ -451,7 +496,9 @@ public partial class MainWindow : Window
     {
         Store.D.AcessoId = null;
         Store.D.ContaOk = default;
+        Store.D.Avatar = null;
         Store.Save();
+        AtualizarAvatar();
         ShowLogin(new LoginView(aviso));
     }
 
@@ -520,25 +567,111 @@ public partial class MainWindow : Window
         BellPopup.IsOpen = !BellPopup.IsOpen;
     }
 
+    // menu do perfil (igual ao do site e do Android): o avatar, o login e a próxima fatura; área do cliente, trocar
+    // avatar, atualizar a lista, configurações e sair
     void User_Click(object sender, RoutedEventArgs e)
     {
-        var a = ContaAtual?.Acesso;
-        UserName.Text = !string.IsNullOrWhiteSpace(a?.Nome) ? a.Nome : "Minha conta";
-        UserLogin.Text = string.IsNullOrEmpty(Store.D.Login) ? "" : "Login: " + Store.D.Login;
-        UserVenc.Text = a?.FaturaVenc is DateTime v
-            ? $"Próximo vencimento: {v:dd/MM/yyyy}" + (a.FaturaValor is double val ? $"  •  {Conta.Dinheiro(val)}" : "")
-            : a?.LiberadoAte is DateTime l ? $"Acesso liberado até {l:dd/MM/yyyy}" : "Acesso liberado";
+        UserName.Text = !string.IsNullOrWhiteSpace(Store.D.Login) ? Store.D.Login : "Minha conta";
+        var venc = Cliente.ResumoVenc(ContaAtual);
+        UserVenc.Text = venc.Length > 0 ? venc : Lib?.Summary ?? "";
+        UserVenc.Visibility = UserVenc.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UserAvatar.Content = Avatares.Imagem(Store.D.Avatar, Store.D.Login, 46, 11);
+        if (TesteFundo != null) { MenuNaJanela(); return; }
         UserPopup.IsOpen = !UserPopup.IsOpen;
     }
 
-    void UserSettings_Click(object sender, RoutedEventArgs e) { UserPopup.IsOpen = false; ShowSettings(); }
+    // só nos testes (STREAMPLAY_TESTE_FUNDO): com a janela fora da tela, o Popup iria para a tela de quem usa o PC; ali
+    // o menu abre dentro da janela, no mesmo canto
+    Border _menuTeste;
+    void MenuNaJanela()
+    {
+        if (_menuTeste == null)
+        {
+            var menu = UserPopup.Child;
+            UserPopup.Child = null;
+            _menuTeste = new Border { Child = menu, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 64, 112, 0) };
+            Panel.SetZIndex(_menuTeste, 50);
+            Root.Children.Add(_menuTeste);
+        }
+        else _menuTeste.Visibility = _menuTeste.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+    }
 
-    void UserExit_Click(object sender, RoutedEventArgs e)
+    void FecharMenu()
     {
         UserPopup.IsOpen = false;
+        if (_menuTeste != null) _menuTeste.Visibility = Visibility.Collapsed;
+    }
+
+    void UserCliente_Click(object sender, RoutedEventArgs e) { FecharMenu(); AbrirCliente(); }
+    void UserAvatar_Click(object sender, RoutedEventArgs e) { FecharMenu(); AbrirAvatares(); }
+    void UserLista_Click(object sender, RoutedEventArgs e) { FecharMenu(); AtualizarListaAgora(); }
+    void UserSettings_Click(object sender, RoutedEventArgs e) { FecharMenu(); ShowSettings(); }
+    void UserExit_Click(object sender, RoutedEventArgs e) { FecharMenu(); PerguntarSair(); }
+
+    public void PerguntarSair()
+    {
         if (MessageBox.Show("Sair da sua conta? Para usar o StreamPLAY de novo, será preciso digitar o login e a senha.", "StreamPLAY",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             SairDaConta(null);
+    }
+
+    public void AbrirCliente() { if (!NaTelaDeConta) ShowOverlay(new ClienteView()); }
+
+    /// <summary>A janela de escolher o avatar: por cima da área do cliente, se ela estiver aberta.</summary>
+    public void AbrirAvatares() { if (!NaTelaDeConta) MostrarPorCima(new AvatarView()); }
+
+    public void AtualizarListaAgora()
+    {
+        if (Lib == null || NaTelaDeConta) return;
+        Toast("Atualizando a lista...");
+        _ = LoadLibrary(quiet: true);   // no fim, ela mesma avisa "Lista atualizada" (ou o erro)
+    }
+
+    /// <summary>A área do cliente mandou abrir um grupo de canais ("" = Todos).</summary>
+    public void IrCanais(string grupo)
+    {
+        CloseOverlay();
+        Navigate("channels");
+        _channels?.AbrirGrupo(grupo);
+    }
+
+    /// <summary>A área do cliente releu a conta (ao abrir, ou quando o pagamento caiu): guarda os dados novos.</summary>
+    public void ContaRelida(Conta.Resultado r)
+    {
+        if (r?.Estado != Conta.Estado.Liberado || NaTelaDeConta) return;
+        if (AceitarConta(r)) _ = LoadLibrary(quiet: true);
+    }
+
+    // ---------- Avatar (o mesmo nos aparelhos da conta) ----------
+
+    /// <summary>O avatar mudou (aqui ou em outro aparelho da conta): a área do cliente se redesenha.</summary>
+    public event Action AvatarMudou;
+
+    void AtualizarAvatar()
+    {
+        UserBtn.Content = Avatares.Imagem(Store.D.Avatar, Store.D.Login, 30);
+        AvatarMudou?.Invoke();
+    }
+
+    /// <summary>Troca o avatar aqui e nos outros aparelhos da conta (null = as iniciais).</summary>
+    public void MudarAvatar(string id)
+    {
+        Store.D.Avatar = id;
+        Store.Save();
+        AtualizarAvatar();
+        if (!string.IsNullOrEmpty(Store.D.AcessoId)) _ = Conta.GravarAvatarAsync(Store.D.AcessoId, id ?? "iniciais");
+    }
+
+    // o avatar escolhido em outro aparelho da conta ("iniciais" = nenhum)
+    async Task LerAvatar(string id)
+    {
+        var av = await Conta.LerAvatarAsync(id);
+        if (av == null || Store.D.AcessoId != id) return;
+        var novo = Avatares.Existe(av) ? av : null;
+        if (novo == Store.D.Avatar) return;
+        Store.D.Avatar = novo;
+        Store.Save();
+        AtualizarAvatar();
     }
 
     // ---------- Busca ----------
@@ -664,6 +797,26 @@ public partial class MainWindow : Window
 
     bool OverlayOpen => OverlayHost.Visibility == Visibility.Visible && OverlayHost.Children.Count > 0;
 
+    /// <summary>Abre uma janela por cima da que já está aberta (ou sozinha, se não tiver nenhuma).</summary>
+    public void MostrarPorCima(FrameworkElement el)
+    {
+        if (!OverlayOpen || OverlayHost.Opacity < 0.99) { ShowOverlay(el); return; }
+        el.Opacity = 0;
+        OverlayHost.Children.Add(el);
+        UI.Fade(el, 1, 160);
+    }
+
+    /// <summary>Fecha a janela de cima (a de baixo continua aberta).</summary>
+    public void FecharPorCima(FrameworkElement el)
+    {
+        if (OverlayHost.Children.Count > 1 && OverlayHost.Children.Contains(el))
+        {
+            UI.Fade(el, 0, 130, () => OverlayHost.Children.Remove(el));
+            if (OverlayHost.Children[^2] is UIElement baixo) baixo.Focus();
+        }
+        else CloseOverlay();
+    }
+
     // ---------- Player ----------
 
     public async void Play(PlayRequest req)
@@ -782,7 +935,12 @@ public partial class MainWindow : Window
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         if (e.Key == Key.Escape)
         {
-            if (OverlayOpen) { CloseOverlay(); e.Handled = true; }
+            if (OverlayOpen)
+            {
+                if (OverlayHost.Children.Count > 1 && OverlayHost.Children[^1] is FrameworkElement topo) FecharPorCima(topo);
+                else CloseOverlay();
+                e.Handled = true;
+            }
             else if (SearchBox.IsKeyboardFocused || SearchBox.Text.Length > 0) { CloseSearch(clear: true); Keyboard.ClearFocus(); e.Handled = true; }
         }
         else if (ctrl && e.Key == Key.F && Lib != null && TopBar.IsVisible) { if (_modoIa) TrocarModo(ia: false); OpenSearch(); e.Handled = true; }

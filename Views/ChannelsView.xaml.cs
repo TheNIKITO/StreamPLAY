@@ -61,6 +61,9 @@ public partial class ChannelsView : UserControl, IPage
 
     // ---------- grupos ----------
 
+    /// <summary>A área do cliente mandou abrir um grupo ("" = Todos).</summary>
+    public void AbrirGrupo(string nome) => BuildCats(string.IsNullOrEmpty(nome) ? "all" : "c:" + nome);
+
     void BuildCats(string selectKey)
     {
         selectKey ??= _catKey;

@@ -69,9 +69,8 @@
             <Border x:Name="BellDot" Width="9" Height="9" CornerRadius="4.5" Background="#E50914" BorderBrush="#0D0D11" BorderThickness="1.5"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,9,0" IsHitTestVisible="False" Visibility="Collapsed"/>
           </Grid>
-          <Button x:Name="UserBtn" Style="{StaticResource TopIcon}" Click="User_Click" ToolTip="Minha conta" AutomationProperties.Name="Minha conta" Padding="7">
-            <Viewbox><Path Style="{StaticResource IcoS}" Data="{StaticResource G.User}" StrokeThickness="1.7"/></Viewbox>
-          </Button>
+          <!-- o avatar da conta (o desenho escolhido ou as iniciais): abre o menu do perfil -->
+          <Button x:Name="UserBtn" Style="{StaticResource TopIcon}" Click="User_Click" ToolTip="Minha conta" AutomationProperties.Name="Minha conta" Padding="5"/>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Left">
@@ -107,19 +106,52 @@
       </Popup>
 
       <!-- Minha conta (perfil) -->
-      <Popup x:Name="UserPopup" PlacementTarget="{Binding ElementName=UserBtn}" Placement="Bottom" HorizontalOffset="-260" VerticalOffset="10"
+      <!-- Menu do perfil (igual ao do site e do Android) -->
+      <Popup x:Name="UserPopup" PlacementTarget="{Binding ElementName=UserBtn}" Placement="Bottom" HorizontalOffset="-292" VerticalOffset="10"
              StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-        <Border Width="300" Background="#F7141419" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="10" Padding="18,16">
+        <Border Width="340" Background="#F7141419" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="8,10">
           <StackPanel>
-            <TextBlock x:Name="UserName" FontSize="17" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="UserLogin" FontSize="13" Foreground="#9A9AA4" Margin="0,2,0,0"/>
-            <TextBlock x:Name="UserVenc" FontSize="13.5" Foreground="#D8D8E0" Margin="0,12,0,0" TextWrapping="Wrap"/>
-            <Border Height="1" Background="#26FFFFFF" Margin="0,14,0,8"/>
-            <Button Style="{StaticResource RowBtn}" Click="UserSettings_Click" Padding="8,9" AutomationProperties.Name="Configurações">
-              <TextBlock Text="Configurações" FontSize="14.5"/>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserCliente_Click" Padding="10,10" AutomationProperties.Name="Área do cliente">
+              <DockPanel>
+                <ContentControl x:Name="UserAvatar" Width="46" Height="46" Focusable="False" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="UserName" FontSize="17" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="UserVenc" FontSize="13" Foreground="#B3B3BC" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
             </Button>
-            <Button Style="{StaticResource RowBtn}" Click="UserExit_Click" Padding="8,9" AutomationProperties.Name="Sair da conta">
-              <TextBlock Text="Sair da conta" FontSize="14.5" Foreground="#FF5A62"/>
+            <Border Height="1" Background="#33FFFFFF" Margin="0,6"/>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserCliente_Click" Padding="12,10" AutomationProperties.Name="Área do cliente">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="21" Height="21" Margin="0,0,14,0"><Path Data="{StaticResource S.Conta}" Width="24" Height="24" Fill="#B3B3BC"/></Viewbox>
+                <TextBlock Text="Área do cliente" FontSize="15.5" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserAvatar_Click" Padding="12,10" AutomationProperties.Name="Trocar avatar">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="21" Height="21" Margin="0,0,14,0"><Path Data="{StaticResource S.Rosto}" Width="24" Height="24" Fill="#B3B3BC"/></Viewbox>
+                <TextBlock Text="Trocar avatar" FontSize="15.5" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserLista_Click" Padding="12,10" AutomationProperties.Name="Atualizar a lista agora">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="21" Height="21" Margin="0,0,14,0"><Path Data="{StaticResource S.Atualizar}" Width="24" Height="24" Fill="#B3B3BC"/></Viewbox>
+                <TextBlock Text="Atualizar a lista agora" FontSize="15.5" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserSettings_Click" Padding="12,10" AutomationProperties.Name="Configurações">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="21" Height="21" Margin="0,0,14,0">
+                  <Path Data="{StaticResource G.Gear}" Width="24" Height="24" Stroke="#B3B3BC" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Viewbox>
+                <TextBlock Text="Configurações" FontSize="15.5" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RowBtn}" BorderThickness="0" Click="UserExit_Click" Padding="12,10" AutomationProperties.Name="Sair da conta">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="21" Height="21" Margin="0,0,14,0"><Path Data="{StaticResource S.Sair}" Width="24" Height="24" Fill="#B3B3BC"/></Viewbox>
+                <TextBlock Text="Sair da conta" FontSize="15.5" VerticalAlignment="Center"/>
+              </StackPanel>
             </Button>
           </StackPanel>
         </Border>
